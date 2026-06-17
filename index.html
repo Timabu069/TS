@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Распределение транспортных расходов — АО «Казахтелеком»</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f0f3f9;
+      color: #1a1e2e;
+      min-height: 100vh;
+    }
+
+    /* ─── Header ─── */
+    header {
+      background: linear-gradient(135deg, #002a6e 0%, #004bb5 100%);
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.25);
+    }
+    header .logo {
+      width: 40px; height: 40px; border-radius: 8px;
+      background: rgba(255,255,255,.15);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem; flex-shrink: 0;
+    }
+    header .hd { line-height: 1.3; }
+    header .hd h1 { font-size: 1rem; font-weight: 700; }
+    header .hd small { font-size: 0.75rem; opacity: .75; }
+
+    /* ─── Layout ─── */
+    main { max-width: 1180px; margin: 0 auto; padding: 28px 16px; }
+
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 22px 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+    .card-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      color: #7a84a0;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: #e8ecf5;
+    }
+
+    /* ─── Upload zone ─── */
+    .drop-zone {
+      border: 2px dashed #c4cfe8;
+      border-radius: 8px;
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      background: #f8faff;
+      user-select: none;
+    }
+    .drop-zone:hover, .drop-zone.over {
+      border-color: #004bb5;
+      background: #eef3ff;
+    }
+    .drop-zone .dz-icon { font-size: 2.4rem; margin-bottom: 10px; }
+    .drop-zone p { font-size: 0.9rem; color: #555; }
+    .drop-zone .dz-hint { font-size: 0.78rem; color: #999; margin-top: 5px; }
+    #fileInput { display: none; }
+
+    .file-badge {
+      margin-top: 12px;
+      padding: 9px 14px;
+      background: #e7f5ec;
+      border-radius: 6px;
+      font-size: 0.83rem;
+      color: #1e6b35;
+      display: none;
+      align-items: center;
+      gap: 8px;
+    }
+    .file-badge.show { display: flex; }
+
+    /* ─── Form row ─── */
+    .form-row { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
+    .fg { flex: 1; min-width: 200px; }
+    .fg label { display: block; font-size: 0.82rem; font-weight: 600; color: #444; margin-bottom: 6px; }
+    .fg input[type=text] {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid #d5daea;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-family: 'Courier New', monospace;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      transition: border-color .2s;
+    }
+    .fg input:focus { outline: none; border-color: #004bb5; }
+    .fg .hint-text { font-size: 0.73rem; color: #999; margin-top: 4px; }
+
+    .btn {
+      padding: 10px 26px;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .2s, transform .1s;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: #004bb5; color: #fff; }
+    .btn-primary:hover { background: #0060e0; }
+    .btn-primary:disabled { background: #a0aac0; cursor: not-allowed; transform: none; }
+    .btn-outline {
+      background: #fff;
+      color: #004bb5;
+      border: 1.5px solid #004bb5;
+      font-weight: 600;
+    }
+    .btn-outline:hover { background: #004bb5; color: #fff; }
+
+    /* ─── Messages ─── */
+    .msg { padding: 11px 15px; border-radius: 6px; font-size: 0.86rem; margin-top: 14px; display: none; }
+    .msg.show { display: block; }
+    .msg-err  { background: #fdecea; color: #b71c1c; border-left: 3px solid #e53935; }
+    .msg-ok   { background: #e7f5ec; color: #1b5e20; border-left: 3px solid #43a047; }
+    .msg-info { background: #e3f0ff; color: #0d3880; border-left: 3px solid #1976d2; }
+
+    /* ─── Summary ─── */
+    .summary-grid { display: flex; gap: 16px; flex-wrap: wrap; }
+    .s-item {
+      flex: 1; min-width: 130px;
+      background: #f0f4ff;
+      border-radius: 8px;
+      padding: 14px 18px;
+    }
+    .s-item .s-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: .5px; color: #7a84a0; }
+    .s-item .s-val { font-size: 1.5rem; font-weight: 800; color: #003090; margin-top: 3px; line-height: 1.2; }
+    .s-item .s-sub { font-size: 0.78rem; color: #888; margin-top: 2px; }
+
+    /* ─── Table ─── */
+    .tbl-actions { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+
+    .tbl-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      min-width: 950px;
+    }
+    thead th {
+      background: #003090;
+      color: #fff;
+      padding: 10px 11px;
+      text-align: left;
+      font-size: 0.74rem;
+      font-weight: 700;
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+    }
+    thead th:first-child { border-radius: 6px 0 0 0; }
+    thead th:last-child  { border-radius: 0 6px 0 0; }
+    tbody tr:nth-child(even) { background: #f6f8fd; }
+    tbody tr:hover { background: #eaf0ff; }
+    td {
+      padding: 9px 11px;
+      border-bottom: 1px solid #e6eaf5;
+      vertical-align: middle;
+    }
+    td.tc { text-align: center; }
+    td.tr { text-align: right; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .badge-hi  { background: #d4edda; color: #155724; }
+    .badge-mid { background: #fff3cd; color: #856404; }
+    .badge-lo  { background: #fde8e7; color: #7f1d1d; }
+
+    .no-ref { font-size: 0.73rem; color: #e53935; font-style: italic; }
+
+    .amt-input {
+      width: 110px;
+      padding: 4px 7px;
+      border: 1.5px solid #d5daea;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      text-align: right;
+      font-family: 'Courier New', monospace;
+    }
+    .amt-input:focus { outline: none; border-color: #004bb5; }
+
+    .notes-td { max-width: 220px; font-size: 0.75rem; color: #666; line-height: 1.4; }
+
+    tfoot .tot td {
+      font-weight: 800;
+      background: #e0e9ff !important;
+      border-top: 2px solid #003090;
+    }
+
+    #results { display: none; }
+
+    /* ─── Print ─── */
+    @media print {
+      header, .card:not(#resCard), .tbl-actions { display: none !important; }
+      body { background: #fff; }
+      #resCard { box-shadow: none; padding: 0; }
+      table { font-size: 0.7rem; }
+      .amt-input { border: none; background: transparent; }
+    }
+
+    /* ─── Responsive ─── */
+    @media (max-width: 640px) {
+      .form-row { flex-direction: column; }
+      .s-item { min-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🚗</div>
+  <div class="hd">
+    <small>АО «Казахтелеком» · Департамент управления транспортом</small>
+    <h1>Сервис распределения транспортных расходов</h1>
+  </div>
+</header>
+
+<main>
+
+  <!-- ── Шаг 1: файл ── -->
+  <div class="card">
+    <div class="card-title">Шаг 1 — Загрузите выгрузку заявок</div>
+    <div class="drop-zone" id="dropZone">
+      <div class="dz-icon">📂</div>
+      <p>Перетащите файл сюда или нажмите для выбора</p>
+      <div class="dz-hint">Поддерживаются форматы: .xlsx, .xls, .csv</div>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+    </div>
+    <div class="file-badge" id="fileBadge">
+      <span>✅</span><span id="fileLabel"></span>
+    </div>
+  </div>
+
+  <!-- ── Шаг 2: номер + кнопка ── -->
+  <div class="card">
+    <div class="card-title">Шаг 2 — Введите госномер ТС и рассчитайте</div>
+    <div class="form-row">
+      <div class="fg">
+        <label for="plateInput">Госномер транспортного средства</label>
+        <input type="text" id="plateInput" placeholder="001AA02" maxlength="10"
+               oninput="this.value=this.value.toUpperCase()">
+        <div class="hint-text">Формат: 3 цифры + 2 буквы + 2 цифры региона. Кириллица и латиница — оба варианта принимаются.</div>
+      </div>
+      <button class="btn btn-primary" id="calcBtn" onclick="calculate()">Рассчитать</button>
+    </div>
+    <div class="msg" id="msgBox"></div>
+  </div>
+
+  <!-- ── Результаты ── -->
+  <div id="results">
+
+    <div class="card">
+      <div class="card-title">Сводка</div>
+      <div class="summary-grid">
+        <div class="s-item">
+          <div class="s-label">Госномер ТС</div>
+          <div class="s-val" id="sPlate">—</div>
+        </div>
+        <div class="s-item">
+          <div class="s-label">Всего заявок по ТС</div>
+          <div class="s-val" id="sTotal">—</div>
+        </div>
+        <div class="s-item">
+          <div class="s-label">Блоков-инициаторов</div>
+          <div class="s-val" id="sBlocks">—</div>
+        </div>
+        <div class="s-item" style="flex:2;min-width:200px;">
+          <div class="s-label">Марка / описание ТС</div>
+          <div class="s-val" id="sVehicle" style="font-size:1rem;word-break:break-word;">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="resCard">
+      <div class="card-title">Таблица распределения</div>
+      <div class="tbl-actions">
+        <button class="btn btn-outline" onclick="copyTable(this)">📋 Скопировать таблицу</button>
+        <button class="btn btn-outline" onclick="window.print()">🖨 Печать</button>
+      </div>
+      <div class="tbl-wrap">
+        <table id="resTable">
+          <thead>
+            <tr>
+              <th>№</th>
+              <th>Транспортное средство</th>
+              <th>Блок</th>
+              <th>Маршрут точка А</th>
+              <th style="text-align:center;">Доля по ТС (%)</th>
+              <th>Бизнес-сфера</th>
+              <th>МВЗ накладных расходов</th>
+              <th>Сумма без НДС</th>
+              <th>Сумма с НДС</th>
+              <th>Примечания</th>
+            </tr>
+          </thead>
+          <tbody id="resBody"></tbody>
+          <tfoot id="resFoot"></tfoot>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /results -->
+
+</main>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// СПРАВОЧНИК
+// Обновите этот массив при изменении перечня блоков или МВЗ.
+// Поля: регион, блок, область, город, бизнесСфера, мвз
+// ═══════════════════════════════════════════════════════════════
+const DIR = [
+  // ── Алматы ──────────────────────────────────────────────────
+  { регион:"Алматы", блок:"ИКТ",                   город:"Алматы",   бизнесСфера:"Корпоративный бизнес",  мвз:"КЗ-АЛА-ИКТ-001" },
+  { регион:"Алматы", блок:"Финансы",                город:"Алматы",   бизнесСфера:"Корпоративный бизнес",  мвз:"КЗ-АЛА-ФИН-001" },
+  { регион:"Алматы", блок:"Техническая дирекция",   город:"Алматы",   бизнесСфера:"Технический блок",      мвз:"КЗ-АЛА-ТЕХ-001" },
+  { регион:"Алматы", блок:"HR",                     город:"Алматы",   бизнесСфера:"Корпоративный бизнес",  мвз:"КЗ-АЛА-HR-001"  },
+  { регион:"Алматы", блок:"Коммерческий блок",      город:"Алматы",   бизнесСфера:"B2B",                   мвз:"КЗ-АЛА-КОМ-001" },
+  { регион:"Алматы", блок:"Безопасность",           город:"Алматы",   бизнесСфера:"Корпоративный бизнес",  мвз:"КЗ-АЛА-БЕЗ-001" },
+
+  // ── Астана ──────────────────────────────────────────────────
+  { регион:"Астана",  блок:"ИКТ",                   город:"Астана",   бизнесСфера:"Корпоративный бизнес",  мвз:"КЗ-АСТ-ИКТ-001" },
+  { регион:"Астана",  блок:"Финансы",               город:"Астана",   бизнесСфера:"Корпоративный бизнес",  мвз:"КЗ-АСТ-ФИН-001" },
+  { регион:"Астана",  блок:"Техническая дирекция",  город:"Астана",   бизнесСфера:"Технический блок",      мвз:"КЗ-АСТ-ТЕХ-001" },
+  { регион:"Астана",  блок:"Коммерческий блок",     город:"Астана",   бизнесСфера:"B2B",                   мвз:"КЗ-АСТ-КОМ-001" },
+  { регион:"Астана",  блок:"HR",                    город:"Астана",   бизнесСфера:"Корпоративный бизнес",  мвз:"КЗ-АСТ-HR-001"  },
+
+  // ── Шымкент ─────────────────────────────────────────────────
+  { регион:"Шымкент", блок:"ИКТ",                   город:"Шымкент",  бизнесСфера:"Корпоративный бизнес",  мвз:"КЗ-ШЫМ-ИКТ-001" },
+  { регион:"Шымкент", блок:"Техническая дирекция",  город:"Шымкент",  бизнесСфера:"Технический блок",      мвз:"КЗ-ШЫМ-ТЕХ-001" },
+  { регион:"Шымкент", блок:"Коммерческий блок",     город:"Шымкент",  бизнесСфера:"B2B",                   мвз:"КЗ-ШЫМ-КОМ-001" },
+
+  // ── Павлодар ────────────────────────────────────────────────
+  { регион:"Павлодар", блок:"ИКТ",                  город:"Павлодар", бизнесСфера:"Корпоративный бизнес",  мвз:"КЗ-ПАВ-ИКТ-001" },
+  { регион:"Павлодар", блок:"Техническая дирекция", город:"Павлодар", бизнесСфера:"Технический блок",      мвз:"КЗ-ПАВ-ТЕХ-001" },
+
+  // ── Актобе ──────────────────────────────────────────────────
+  { регион:"Актобе",  блок:"ИКТ",                   город:"Актобе",   бизнесСфера:"Корпоративный бизнес",  мвз:"КЗ-АКТ-ИКТ-001" },
+  { регион:"Актобе",  блок:"Техническая дирекция",  город:"Актобе",   бизнесСфера:"Технический блок",      мвз:"КЗ-АКТ-ТЕХ-001" },
+
+  // ── Атырау ──────────────────────────────────────────────────
+  { регион:"Атырау",  блок:"ИКТ",                   город:"Атырау",   бизнесСфера:"Корпоративный бизнес",  мвз:"КЗ-АТЫ-ИКТ-001" },
+  { регион:"Атырау",  блок:"Техническая дирекция",  город:"Атырау",   бизнесСфера:"Технический блок",      мвз:"КЗ-АТЫ-ТЕХ-001" },
+
+  // ── Усть-Каменогорск ────────────────────────────────────────
+  { регион:"ВКО", блок:"ИКТ",                       город:"Усть-Каменогорск", бизнесСфера:"Корпоративный бизнес", мвз:"КЗ-ВКО-ИКТ-001" },
+  { регион:"ВКО", блок:"Техническая дирекция",      город:"Усть-Каменогорск", бизнесСфера:"Технический блок",     мвз:"КЗ-ВКО-ТЕХ-001" },
+
+  // ── Костанай ────────────────────────────────────────────────
+  { регион:"Костанай", блок:"ИКТ",                  город:"Костанай", бизнесСфера:"Корпоративный бизнес",  мвз:"КЗ-КОС-ИКТ-001" },
+  { регион:"Костанай", блок:"Техническая дирекция", город:"Костанай", бизнесСфера:"Технический блок",      мвз:"КЗ-КОС-ТЕХ-001" },
+];
+
+// ═══════════════════════════════════════════════════════════════
+// Синонимы заголовков колонок
+// ═══════════════════════════════════════════════════════════════
+const SYNONYMS = {
+  транспорт: ['транспортное средство','тс','автомобиль','машина','госномер','гос. номер','гос номер','vehicle'],
+  блок:      ['блок','инициатор','блок-инициатор','подразделение','блок инициатор','блок (инициатор)','инициатор заявки'],
+  город:     ['город','населённый пункт','населенный пункт','нп','город/нп','location','маршрут точка а','маршрут (точка а)'],
+  работы:    ['работы/запчасти','вид работ','работы','запчасти','наименование работ','тип работ','виды работ','услуга'],
+  статус:    ['статус','состояние','статус заявки','status'],
+};
+
+// ═══════════════════════════════════════════════════════════════
+// Кириллица → латиница (для госномеров)
+// ═══════════════════════════════════════════════════════════════
+const CYR_LAT = {
+  'А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O',
+  'Р':'P','С':'C','Т':'T','У':'Y','Х':'X',
+  'а':'A','в':'B','е':'E','к':'K','м':'M','н':'H','о':'O',
+  'р':'P','с':'C','т':'T','у':'Y','х':'X',
+};
+
+function toLatPlate(s) {
+  return String(s || '').replace(/[\s\-]/g,'').split('').map(c => CYR_LAT[c] || c).join('').toUpperCase();
+}
+
+function extractPlate(cellVal) {
+  const s = toLatPlate(cellVal);
+  const m = s.match(/\d{3}[A-Z]{2}\d{2}/);
+  return m ? m[0] : null;
+}
+
+function validPlateFormat(s) {
+  return /^\d{3}[A-Z]{2}\d{2}$/.test(s);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Поиск колонки по заголовкам
+// ═══════════════════════════════════════════════════════════════
+function findCol(headers, synonyms) {
+  for (let i = 0; i < headers.length; i++) {
+    const h = String(headers[i]).toLowerCase().trim();
+    if (synonyms.some(s => h.includes(s))) return i;
+  }
+  return -1;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Поиск в справочнике
+// ═══════════════════════════════════════════════════════════════
+function norm(v) { return String(v||'').toLowerCase().trim(); }
+
+function lookupDir(блок, город) {
+  const b = norm(блок), g = norm(город);
+  // Точное совпадение
+  let r = DIR.find(d => norm(d.блок) === b && norm(d.город) === g);
+  if (r) return r;
+  // Блок содержится в значении
+  r = DIR.find(d => b.includes(norm(d.блок)) && norm(d.город) === g);
+  if (r) return r;
+  // Только по блоку (запасной)
+  r = DIR.find(d => norm(d.блок) === b);
+  if (r) return r;
+  r = DIR.find(d => b.includes(norm(d.блок)));
+  return r || null;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Файл
+// ═══════════════════════════════════════════════════════════════
+let sheetRows = null;
+
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('over'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('over'); loadFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', e => loadFile(e.target.files[0]));
+
+function loadFile(file) {
+  if (!file) return;
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (!['xlsx','xls','csv'].includes(ext)) {
+    showMsg('Неподдерживаемый формат. Используйте .xlsx, .xls или .csv.', 'err'); return;
+  }
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const wb = XLSX.read(new Uint8Array(ev.target.result), { type:'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      sheetRows = XLSX.utils.sheet_to_json(ws, { header:1, defval:'' });
+      const badge = document.getElementById('fileBadge');
+      document.getElementById('fileLabel').textContent =
+        `${file.name} — лист «${wb.SheetNames[0]}», ${sheetRows.length} строк`;
+      badge.classList.add('show');
+      showMsg(`Файл прочитан успешно.`, 'ok');
+    } catch(e) {
+      showMsg('Ошибка чтения файла. Файл повреждён или открыт в другой программе.', 'err');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Расчёт
+// ═══════════════════════════════════════════════════════════════
+function calculate() {
+  clearMsg();
+
+  if (!sheetRows) { showMsg('Сначала загрузите файл заявок.', 'err'); return; }
+
+  const rawPlate = document.getElementById('plateInput').value.trim();
+  const plate = toLatPlate(rawPlate);
+
+  if (!validPlateFormat(plate)) {
+    showMsg('Некорректный формат госномера. Ожидается 3 цифры + 2 буквы + 2 цифры (например, 001AA02).', 'err');
+    return;
+  }
+
+  // Найти строку заголовков (первая непустая строка)
+  let hdrIdx = -1, headers = [];
+  for (let i = 0; i < Math.min(25, sheetRows.length); i++) {
+    if (sheetRows[i].some(c => String(c).trim())) {
+      hdrIdx = i; headers = sheetRows[i].map(String); break;
+    }
+  }
+  if (hdrIdx < 0) { showMsg('Не удалось найти строку заголовков в файле.', 'err'); return; }
+
+  // Определить колонки
+  let colT = findCol(headers, SYNONYMS.транспорт);
+  if (colT < 0) colT = 27; // fallback: колонка AB
+
+  const colB = findCol(headers, SYNONYMS.блок);
+  const colG = findCol(headers, SYNONYMS.город);
+  const colW = findCol(headers, SYNONYMS.работы);
+  const colS = findCol(headers, SYNONYMS.статус);
+
+  if (colB < 0) {
+    showMsg(`Не найдена колонка «Блок» (инициатор). Заголовки файла: ${headers.filter(Boolean).slice(0,15).join(', ')}`, 'err');
+    return;
+  }
+
+  // Данные (строки после заголовка)
+  const data = sheetRows.slice(hdrIdx + 1).filter(r => r.some(c => String(c).trim()));
+
+  // Фильтр по госномеру
+  const matched = data.filter(r => extractPlate(r[colT]) === plate);
+
+  if (!matched.length) {
+    showMsg(
+      `По госномеру «${plate}» заявки не найдены. ` +
+      `Проверьте номер или убедитесь, что колонка ТС определена верно ` +
+      `(используется колонка №${colT + 1}: «${headers[colT] || '—'}»).`, 'err'
+    );
+    return;
+  }
+
+  const vehicleRaw = String(matched[0][colT] || plate);
+
+  // Группировка по блоку + город
+  const groups = Object.create(null);
+  matched.forEach(r => {
+    const bl  = String(r[colB] || '').trim();
+    const gt  = colG >= 0 ? String(r[colG] || '').trim() : '';
+    const wrk = colW >= 0 ? String(r[colW] || '').trim() : '';
+    const key = `${bl}|||${gt}`;
+
+    if (!groups[key]) groups[key] = { блок: bl, город: gt, work: new Set(), cnt: 0, done: 0 };
+    groups[key].cnt++;
+
+    // Завершённые: если нет колонки статуса — считаем все
+    if (colS < 0) {
+      groups[key].done++;
+    } else {
+      const st = String(r[colS] || '').toLowerCase();
+      if (/завер|выполн|закрыт|closed|done|complete/.test(st)) groups[key].done++;
+    }
+
+    if (wrk) groups[key].work.add(wrk);
+  });
+
+  const total = matched.length;
+  const gList = Object.values(groups);
+
+  // Доли с нормализацией к 100%
+  let rawShares = gList.map(g => +(g.cnt / total * 100).toFixed(2));
+  const diff = +(100 - rawShares.reduce((a,b) => a+b, 0)).toFixed(2);
+  if (diff !== 0 && rawShares.length) rawShares[0] = +(rawShares[0] + diff).toFixed(2);
+
+  // Финальные строки
+  const rows = gList.map((g, i) => {
+    const dir = lookupDir(g.блок, g.город);
+    return {
+      ...g,
+      share: rawShares[i],
+      бизнесСфера: dir ? dir.бизнесСфера : null,
+      мвз:         dir ? dir.мвз         : null,
+      noRef: !dir,
+    };
+  }).sort((a, b) => b.share - a.share);
+
+  // Рендер
+  renderSummary(plate, total, gList.length, vehicleRaw);
+  renderTable(rows, vehicleRaw);
+  document.getElementById('results').style.display = 'block';
+  setTimeout(() => document.getElementById('results').scrollIntoView({ behavior:'smooth' }), 50);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Рендер сводки
+// ═══════════════════════════════════════════════════════════════
+function renderSummary(plate, total, blocks, vehicleRaw) {
+  document.getElementById('sPlate').textContent  = plate;
+  document.getElementById('sTotal').textContent  = total;
+  document.getElementById('sBlocks').textContent = blocks;
+  const carName = vehicleRaw.replace(/\d{3}[A-Za-zА-я]{2}\d{2}/gi,'').trim();
+  document.getElementById('sVehicle').textContent = carName || vehicleRaw;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Рендер таблицы
+// ═══════════════════════════════════════════════════════════════
+function renderTable(rows, vehicleRaw) {
+  const tbody = document.getElementById('resBody');
+  const tfoot = document.getElementById('resFoot');
+  tbody.innerHTML = '';
+  tfoot.innerHTML = '';
+
+  const vehicleDisplay = esc(vehicleRaw);
+
+  rows.forEach((r, i) => {
+    const badgeCls = r.share >= 40 ? 'badge-hi' : r.share >= 15 ? 'badge-mid' : 'badge-lo';
+    const works    = [...r.work].join(', ');
+    const note     = `${r.done} завершённых заявок из ${r.cnt}${works ? '. ' + works : ''}`;
+
+    const bsfCell = r.noRef
+      ? `<span class="no-ref">⚠ нет в справочнике</span>`
+      : esc(r.бизнесСфера || '—');
+    const мвзCell = r.noRef
+      ? `<span class="no-ref">⚠ нет в справочнике</span>`
+      : esc(r.мвз || '—');
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="tc">${i + 1}</td>
+      <td>${vehicleDisplay}</td>
+      <td><strong>${esc(r.блок)}</strong></td>
+      <td>${esc(r.город || '—')}</td>
+      <td class="tc"><span class="badge ${badgeCls}">${r.share.toFixed(2)}%</span></td>
+      <td>${bsfCell}</td>
+      <td>${мвзCell}</td>
+      <td><input class="amt-input" type="text" placeholder="—"></td>
+      <td><input class="amt-input" type="text" placeholder="—"></td>
+      <td class="notes-td">${esc(note)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  // ИТОГО
+  const sumShare = rows.reduce((s, r) => s + r.share, 0);
+  const tfr = document.createElement('tr');
+  tfr.className = 'tot';
+  tfr.innerHTML = `
+    <td colspan="4" style="text-align:right;padding-right:14px;">ИТОГО</td>
+    <td class="tc"><span class="badge badge-hi">${sumShare.toFixed(2)}%</span></td>
+    <td colspan="5"></td>
+  `;
+  tfoot.appendChild(tfr);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Вспомогательные
+// ═══════════════════════════════════════════════════════════════
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showMsg(text, type) {
+  const box = document.getElementById('msgBox');
+  box.textContent = text;
+  box.className = `msg show msg-${type}`;
+}
+
+function clearMsg() {
+  const box = document.getElementById('msgBox');
+  box.className = 'msg';
+  box.textContent = '';
+}
+
+function copyTable(btn) {
+  const tbl = document.getElementById('resTable');
+  const range = document.createRange();
+  range.selectNode(tbl);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+  try {
+    document.execCommand('copy');
+    sel.removeAllRanges();
+    const orig = btn.textContent;
+    btn.textContent = '✅ Скопировано!';
+    setTimeout(() => btn.textContent = orig, 2000);
+  } catch(e) {
+    alert('Не удалось скопировать автоматически. Выделите таблицу вручную и нажмите Ctrl+C.');
+  }
+}
+
+// Enter в поле госномера
+document.getElementById('plateInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') calculate();
+});
+</script>
+</body>
+</html>
